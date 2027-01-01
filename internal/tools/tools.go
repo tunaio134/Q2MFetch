@@ -40,6 +40,11 @@ func ValidName(name string) bool {
 	return name == YtDlp || name == FFmpeg
 }
 
+// HideWindow 让外部工具的子进程不弹出控制台窗口（Windows 下有效）。
+func HideWindow(cmd *exec.Cmd) {
+	hideWindow(cmd)
+}
+
 func exeName(name string) string {
 	if runtime.GOOS == "windows" {
 		return name + ".exe"

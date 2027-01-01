@@ -78,6 +78,19 @@ func Extract(text string) []Item {
 	return items
 }
 
+// NormalizeVideo 尝试把任意片段（视频链接、BV 号）规范化为标准视频地址。
+func NormalizeVideo(raw string) (string, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", false
+	}
+	it, ok := classify(raw)
+	if !ok || it.Kind != KindVideo || it.URL == "" {
+		return "", false
+	}
+	return it.URL, true
+}
+
 // classify 判断一个片段是什么，返回处理结果；不是需要关注的内容时 ok 为 false。
 func classify(token string) (Item, bool) {
 	raw := token
@@ -153,7 +166,7 @@ func classifySite(u *url.URL) (Item, bool) {
 	switch {
 	case strings.Contains(lowerPath, "/lists/"), strings.Contains(lowerPath, "/favlist"),
 		strings.Contains(lowerPath, "/collectiondetail"), strings.Contains(lowerPath, "/list/"):
-		return Item{Input: u.String(), Kind: KindBatch, Note: "合集 / 收藏夹将在下一步支持"}, true
+		return Item{Input: u.String(), URL: u.String(), Kind: KindBatch}, true
 	case strings.HasPrefix(lowerPath, "/bangumi/"):
 		return Item{Input: u.String(), Kind: KindFailed, Note: "暂不支持番剧 / 影视链接"}, true
 	case strings.HasPrefix(lowerPath, "/video/"):

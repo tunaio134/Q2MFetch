@@ -55,19 +55,19 @@ function clearAll() {
 </script>
 
 <template>
-  <ViewShell title="解析" desc="粘贴任意文本，提取其中的 B 站视频链接并规范化为标准地址，再发送到下载。">
+  <ViewShell title="解析" desc="粘贴任意文本，提取其中的 B 站视频链接（合集 / 收藏夹会展开成单个视频）并规范化为标准地址，再发送到下载。">
     <div class="flex min-h-0 flex-1 flex-col gap-4">
       <section class="rounded-xl border border-line bg-panel">
         <textarea
           v-model="text"
           class="h-[168px] w-full resize-none rounded-t-xl bg-transparent px-4 py-3.5 text-[13px] leading-relaxed text-ink outline-none placeholder:text-mute"
-          placeholder="粘贴分享文案、多条链接或 BV 号，例如：&#10;【标题】 https://www.bilibili.com/video/BV1CDkfzhEW7/&#10;https://b23.tv/xxxxxxx&#10;BV1xx411c7mD"
+          placeholder="粘贴分享文案、多条链接、BV 号或合集 / 收藏夹链接，例如：&#10;【标题】 https://www.bilibili.com/video/BV1CDkfzhEW7/&#10;https://b23.tv/xxxxxxx&#10;BV1xx411c7mD&#10;合集 https://space.bilibili.com/546195/lists/1903592?type=season"
           spellcheck="false"
           @keydown.ctrl.enter="parse"
           @keydown.meta.enter="parse"
         />
         <div class="flex items-center gap-2 border-t border-line px-4 py-3">
-          <span class="text-[12px] text-mute">支持 BV 号、av 号、完整链接与 b23.tv 短链，可混在任意文本里</span>
+          <span class="text-[12px] text-mute">支持 BV / av 号、完整链接、b23.tv 短链与合集、收藏夹；收藏夹与稍后再看需登录（cookie 设置后续加入）</span>
           <span class="ml-auto text-[11px] text-mute">Ctrl + Enter 解析</span>
           <button
             v-if="parsed"
