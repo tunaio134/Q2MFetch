@@ -1,32 +1,32 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import NavIcon from './components/NavIcon.vue'
+import ParseView from './views/ParseView.vue'
 import DownloadView from './views/DownloadView.vue'
 import LibraryView from './views/LibraryView.vue'
 import RulesView from './views/RulesView.vue'
 import SettingsView from './views/SettingsView.vue'
 import { AppService } from '../bindings/github.com/tunaio134/Q2MFetch'
-import { getTheme, setTheme, themeLabels, type ThemeMode } from './lib/theme'
 
-type ViewId = 'download' | 'library' | 'rules' | 'settings'
+type ViewId = 'parse' | 'download' | 'library' | 'rules' | 'settings'
 
 const navItems: { id: ViewId; label: string; view: unknown }[] = [
+  { id: 'parse', label: '解析', view: ParseView },
   { id: 'download', label: '下载', view: DownloadView },
   { id: 'library', label: '媒体库', view: LibraryView },
   { id: 'rules', label: '标题规则', view: RulesView },
-  { id: 'settings', label: '设置', view: SettingsView },
 ]
 
-const active = ref<ViewId>('download')
-const version = ref('')
-const themeMode = ref<ThemeMode>(getTheme())
-
-const themeOrder: ThemeMode[] = ['system', 'light', 'dark']
-function cycleTheme() {
-  const next = themeOrder[(themeOrder.indexOf(themeMode.value) + 1) % themeOrder.length]
-  themeMode.value = next
-  setTheme(next)
+const views: Record<ViewId, unknown> = {
+  parse: ParseView,
+  download: DownloadView,
+  library: LibraryView,
+  rules: RulesView,
+  settings: SettingsView,
 }
+
+const active = ref<ViewId>('parse')
+const version = ref('')
 
 onMounted(async () => {
   try {
@@ -67,20 +67,26 @@ onMounted(async () => {
         </button>
       </nav>
 
-      <div class="mt-auto flex flex-col gap-3 px-3 pb-4">
+      <div class="mt-auto flex items-center justify-between px-3 pb-4">
         <button
-          class="flex h-8 items-center justify-between rounded-lg px-3 text-[12px] text-mute transition-colors hover:bg-panel2 hover:text-ink"
-          @click="cycleTheme"
+          class="grid h-9 w-9 place-items-center rounded-lg transition-colors"
+          :class="
+            active === 'settings'
+              ? 'bg-accent-soft text-accent'
+              : 'text-mute hover:bg-panel2 hover:text-ink'
+          "
+          title="设置"
+          aria-label="设置"
+          @click="active = 'settings'"
         >
-          <span>主题</span>
-          <span>{{ themeLabels[themeMode] }}</span>
+          <NavIcon name="settings" class="h-[18px] w-[18px]" />
         </button>
-        <div class="px-3 text-[11px] text-mute">v{{ version || '0.1.0' }}</div>
+        <span class="pr-2 text-[11px] text-mute">v{{ version || '0.1.0' }}</span>
       </div>
     </aside>
 
     <main class="min-w-0 flex-1 overflow-auto">
-      <component :is="navItems.find((n) => n.id === active)!.view" />
+      <component :is="views[active]" />
     </main>
   </div>
 </template>

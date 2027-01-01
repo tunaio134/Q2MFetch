@@ -15,11 +15,14 @@ import (
 var assets embed.FS
 
 func main() {
+	settings := NewSettingsService()
+
 	app := application.New(application.Options{
 		Name:        "Q2MFetch",
 		Description: "Bilibili downloader and music library",
 		Services: []application.Service{
 			application.NewService(&AppService{}),
+			application.NewService(settings),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -28,6 +31,8 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
+
+	settings.setApp(app)
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Q2MFetch",
