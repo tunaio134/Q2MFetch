@@ -23,6 +23,7 @@ func main() {
 		Services: []application.Service{
 			application.NewService(&AppService{}),
 			application.NewService(settings),
+			application.NewService(&ParseService{}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

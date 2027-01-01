@@ -86,7 +86,9 @@ onMounted(async () => {
     </aside>
 
     <main class="min-w-0 flex-1 overflow-auto">
-      <component :is="views[active]" />
+      <KeepAlive>
+        <component :is="views[active]" @sent="active = 'download'" />
+      </KeepAlive>
     </main>
   </div>
 </template>
