@@ -309,6 +309,7 @@ func buildPlan(req BatchRequest, ffprobe string) ([]planItem, error) {
 		row := PlanRow{
 			Path:        abs,
 			OldName:     orig.Name,
+			NewName:     orig.Name,
 			Title:       merged.Title,
 			Artist:      merged.Artist,
 			Album:       merged.Album,
