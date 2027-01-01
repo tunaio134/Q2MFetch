@@ -20,8 +20,12 @@ type flatNode struct {
 }
 
 // Expand 用 yt-dlp 的 flat-playlist 模式展开合集 / 收藏夹 / 分 P 列表等，返回其中的标准视频地址（按原顺序去重）。
-func Expand(ctx context.Context, ytDlp, rawURL string) ([]string, error) {
-	cmd := exec.CommandContext(ctx, ytDlp, "--flat-playlist", "--no-warnings", "-J", rawURL)
+// extraArgs 用于追加 yt-dlp 参数（例如 cookie）。
+func Expand(ctx context.Context, ytDlp, rawURL string, extraArgs []string) ([]string, error) {
+	args := []string{"--flat-playlist", "--no-warnings"}
+	args = append(args, extraArgs...)
+	args = append(args, "-J", rawURL)
+	cmd := exec.CommandContext(ctx, ytDlp, args...)
 	tools.HideWindow(cmd)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

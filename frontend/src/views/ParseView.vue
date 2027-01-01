@@ -81,7 +81,7 @@ function clearAll() {
           @keydown.meta.enter="parse"
         />
         <div class="flex items-center gap-2 border-t border-line px-4 py-3">
-          <span class="text-[12px] text-mute">支持 BV / av 号、完整链接、b23.tv 短链与合集、收藏夹；收藏夹与稍后再看需登录（cookie 设置后续加入）</span>
+          <span class="text-[12px] text-mute">支持 BV / av 号、完整链接、b23.tv 短链与合集、收藏夹；收藏夹与稍后再看需先在「设置 → B 站登录」配置 cookie</span>
           <span class="ml-auto text-[11px] text-mute">Ctrl + Enter 解析</span>
           <button
             v-if="parsed"

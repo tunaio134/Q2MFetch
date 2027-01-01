@@ -68,7 +68,7 @@ func (s *ParseService) expand(it link.Item, ytDlp string) []link.Item {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	urls, err := link.Expand(ctx, ytDlp, it.URL)
+	urls, err := link.Expand(ctx, ytDlp, it.URL, s.cfg.Cookie.Args())
 	if err != nil {
 		it.Kind = link.KindFailed
 		it.Note = "展开失败：" + err.Error()
@@ -77,7 +77,7 @@ func (s *ParseService) expand(it link.Item, ytDlp string) []link.Item {
 	if len(urls) == 0 {
 		it.Kind = link.KindFailed
 		if needsLogin(it.URL) {
-			it.Note = "没有取到视频：收藏夹 / 稍后再看需要带上登录信息，后续会接入 cookie 设置"
+			it.Note = "没有取到视频：收藏夹 / 稍后再看需要登录 cookie，请到 设置 → B 站登录 配置"
 		} else {
 			it.Note = "列表里没有视频"
 		}

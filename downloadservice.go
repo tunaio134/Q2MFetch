@@ -209,6 +209,7 @@ func (s *DownloadService) Start() error {
 	opts := DownloadOptions{Dir: s.cfg.Download.Dir, Mode: s.cfg.Download.Mode, Format: s.cfg.Download.Format}
 	savedYtDlp := s.cfg.Tools[tools.YtDlp]
 	savedFFmpeg := s.cfg.Tools[tools.FFmpeg]
+	cookieArgs := s.cfg.Cookie.Args()
 	s.mu.Unlock()
 
 	ytDlp := tools.Detect(tools.YtDlp, savedYtDlp).Selected
@@ -229,7 +230,7 @@ func (s *DownloadService) Start() error {
 	s.cancel = cancel
 	s.mu.Unlock()
 
-	go s.loop(ctx, ytDlp, filepath.Dir(ffmpeg), opts)
+	go s.loop(ctx, ytDlp, filepath.Dir(ffmpeg), opts, cookieArgs)
 	return nil
 }
 
@@ -243,7 +244,7 @@ func (s *DownloadService) Stop() {
 	}
 }
 
-func (s *DownloadService) loop(ctx context.Context, ytDlp, ffmpeg string, opts DownloadOptions) {
+func (s *DownloadService) loop(ctx context.Context, ytDlp, ffmpegDir string, opts DownloadOptions, cookieArgs []string) {
 	defer func() {
 		s.mu.Lock()
 		s.running = false
@@ -259,7 +260,7 @@ func (s *DownloadService) loop(ctx context.Context, ytDlp, ffmpeg string, opts D
 		if t == nil {
 			return
 		}
-		s.runOne(ctx, t, ytDlp, ffmpeg, opts)
+		s.runOne(ctx, t, ytDlp, ffmpegDir, opts, cookieArgs)
 	}
 }
 
@@ -280,7 +281,7 @@ func (s *DownloadService) takeQueued() *Task {
 	return nil
 }
 
-func (s *DownloadService) runOne(ctx context.Context, t *Task, ytDlp, ffmpegDir string, opts DownloadOptions) {
+func (s *DownloadService) runOne(ctx context.Context, t *Task, ytDlp, ffmpegDir string, opts DownloadOptions, cookieArgs []string) {
 	args := []string{
 		"--newline",
 		"--progress",
@@ -300,6 +301,7 @@ func (s *DownloadService) runOne(ctx context.Context, t *Task, ytDlp, ffmpegDir 
 	} else {
 		args = append(args, "-x", "--audio-format", opts.Format, "--audio-quality", "0")
 	}
+	args = append(args, cookieArgs...)
 	args = append(args, t.URL)
 
 	cmd := exec.CommandContext(ctx, ytDlp, args...)

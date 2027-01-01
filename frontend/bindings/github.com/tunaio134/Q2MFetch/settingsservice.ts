@@ -12,13 +12,30 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as config$0 from "./internal/config/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as tools$0 from "./internal/tools/models.js";
+
+/**
+ * CookieOptions 返回当前的 B 站登录配置。
+ */
+export function CookieOptions(): $CancellablePromise<config$0.Cookie> {
+    return $Call.ByID(2814286660);
+}
 
 /**
  * DetectTools 重新扫描 yt-dlp 与 ffmpeg，返回各自的候选列表和当前选中项。
  */
 export function DetectTools(): $CancellablePromise<tools$0.Tool[] | null> {
     return $Call.ByID(3142819946);
+}
+
+/**
+ * PickCookieFile 弹出文件选择框选择导出的 cookies.txt，选定后保存。
+ */
+export function PickCookieFile(): $CancellablePromise<config$0.Cookie> {
+    return $Call.ByID(275575553);
 }
 
 /**
@@ -34,4 +51,11 @@ export function PickTool(name: string): $CancellablePromise<tools$0.Tool[] | nul
  */
 export function SelectTool(name: string, path: string): $CancellablePromise<tools$0.Tool[] | null> {
     return $Call.ByID(2128924542, name, path);
+}
+
+/**
+ * SetCookie 校验并保存 B 站登录配置。
+ */
+export function SetCookie(opts: config$0.Cookie): $CancellablePromise<config$0.Cookie> {
+    return $Call.ByID(2439707394, opts);
 }

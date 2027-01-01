@@ -3,12 +3,14 @@ import { onMounted, ref } from 'vue'
 import ViewShell from '../components/ViewShell.vue'
 import { AppService, SettingsService } from '../../bindings/github.com/tunaio134/Q2MFetch'
 import type { Tool } from '../../bindings/github.com/tunaio134/Q2MFetch/internal/tools/models'
+import type { Cookie } from '../../bindings/github.com/tunaio134/Q2MFetch/internal/config/models'
 import { getTheme, setTheme, type ThemeMode } from '../lib/theme'
 
-type SectionId = 'appearance' | 'tools' | 'about'
+type SectionId = 'appearance' | 'cookie' | 'tools' | 'about'
 
 const sections: { id: SectionId; label: string }[] = [
   { id: 'appearance', label: '外观' },
+  { id: 'cookie', label: 'B 站登录' },
   { id: 'tools', label: '外部工具' },
   { id: 'about', label: '关于' },
 ]
@@ -27,6 +29,66 @@ const futureAppearance = [
 function chooseTheme(mode: ThemeMode) {
   themeMode.value = mode
   setTheme(mode)
+}
+
+const cookie = ref<Cookie>({ mode: 'none', browser: 'edge', file: '' })
+const cookieError = ref('')
+const browsers = [
+  { value: 'edge', label: 'Microsoft Edge' },
+  { value: 'chrome', label: 'Google Chrome' },
+  { value: 'firefox', label: 'Mozilla Firefox' },
+  { value: 'brave', label: 'Brave' },
+  { value: 'chromium', label: 'Chromium' },
+]
+
+function errMsg(e: unknown) {
+  return e instanceof Error ? e.message : String(e)
+}
+
+async function loadCookie() {
+  try {
+    cookie.value = await SettingsService.CookieOptions()
+  } catch (e) {
+    cookieError.value = errMsg(e)
+  }
+}
+
+async function chooseCookieMode(mode: string) {
+  cookieError.value = ''
+  try {
+    if (mode === 'file') {
+      cookie.value = await SettingsService.PickCookieFile()
+      return
+    }
+    cookie.value = await SettingsService.SetCookie({
+      mode,
+      browser: cookie.value.browser || 'edge',
+      file: '',
+    })
+  } catch (e) {
+    cookieError.value = errMsg(e)
+    await loadCookie()
+  }
+}
+
+async function changeBrowser(event: Event) {
+  const browser = (event.target as HTMLSelectElement).value
+  cookieError.value = ''
+  try {
+    cookie.value = await SettingsService.SetCookie({ mode: 'browser', browser, file: '' })
+  } catch (e) {
+    cookieError.value = errMsg(e)
+    await loadCookie()
+  }
+}
+
+async function pickCookieFile() {
+  cookieError.value = ''
+  try {
+    cookie.value = await SettingsService.PickCookieFile()
+  } catch (e) {
+    cookieError.value = errMsg(e)
+  }
 }
 
 const tools = ref<Tool[]>([])
@@ -76,6 +138,7 @@ function onPick(name: string) {
 
 onMounted(async () => {
   refresh()
+  loadCookie()
   try {
     version.value = await AppService.Version()
   } catch {
@@ -85,7 +148,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <ViewShell title="设置" desc="外观、外部工具与版本信息。">
+  <ViewShell title="设置" desc="外观、B 站登录、外部工具与版本信息。">
     <div class="flex min-h-0 flex-1 gap-6">
       <nav class="flex w-[132px] shrink-0 flex-col gap-0.5">
         <button
@@ -148,6 +211,91 @@ onMounted(async () => {
               </div>
             </div>
           </div>
+        </section>
+
+        <!-- B 站登录 -->
+        <section v-else-if="section === 'cookie'" class="rounded-xl border border-line bg-panel">
+          <header class="border-b border-line px-5 py-4">
+            <h2 class="text-[14px] font-medium">B 站登录</h2>
+            <p class="mt-0.5 text-[12px] text-mute">
+              收藏夹、稍后再看与 1080p 以上清晰度需要登录信息；cookie 只保存在本机，解析和下载时由 yt-dlp 使用。
+            </p>
+          </header>
+
+          <div class="divide-y divide-line">
+            <label class="flex cursor-pointer items-start gap-3 px-5 py-4">
+              <input
+                type="radio"
+                name="cookie-mode"
+                class="mt-0.5"
+                style="accent-color: var(--accent)"
+                :checked="cookie.mode === 'none'"
+                @change="chooseCookieMode('none')"
+              />
+              <div>
+                <div class="text-[13px]">不使用登录</div>
+                <div class="mt-0.5 text-[12px] text-mute">匿名访问，公开视频与合集不受影响</div>
+              </div>
+            </label>
+
+            <div class="px-5 py-4">
+              <label class="flex cursor-pointer items-start gap-3">
+                <input
+                  type="radio"
+                  name="cookie-mode"
+                  class="mt-0.5"
+                  style="accent-color: var(--accent)"
+                  :checked="cookie.mode === 'browser'"
+                  @change="chooseCookieMode('browser')"
+                />
+                <div>
+                  <div class="text-[13px]">从浏览器读取 cookie</div>
+                  <div class="mt-0.5 text-[12px] text-mute">读取本机浏览器中已登录的 B 站账号</div>
+                </div>
+              </label>
+              <div v-if="cookie.mode === 'browser'" class="mt-3 flex flex-wrap items-center gap-2 pl-6">
+                <span class="text-[12px] text-mute">浏览器</span>
+                <select
+                  class="h-8 rounded-lg border border-line bg-panel2 px-2 text-[12px] text-ink outline-none focus:border-accent"
+                  :value="cookie.browser"
+                  @change="changeBrowser"
+                >
+                  <option v-for="b in browsers" :key="b.value" :value="b.value">{{ b.label }}</option>
+                </select>
+                <span class="text-[11px] text-mute">Chrome / Edge 新版可能提示无法解密，此时请改用 cookies.txt</span>
+              </div>
+            </div>
+
+            <div class="px-5 py-4">
+              <label class="flex cursor-pointer items-start gap-3">
+                <input
+                  type="radio"
+                  name="cookie-mode"
+                  class="mt-0.5"
+                  style="accent-color: var(--accent)"
+                  :checked="cookie.mode === 'file'"
+                  @change="chooseCookieMode('file')"
+                />
+                <div>
+                  <div class="text-[13px]">使用 cookies.txt 文件</div>
+                  <div class="mt-0.5 text-[12px] text-mute">浏览器扩展导出的 Netscape 格式 cookie 文件</div>
+                </div>
+              </label>
+              <div v-if="cookie.mode === 'file'" class="mt-3 flex items-center gap-2 pl-6">
+                <span class="min-w-0 flex-1 truncate font-mono text-[12px]" :title="cookie.file">{{ cookie.file }}</span>
+                <button
+                  class="h-8 shrink-0 rounded-lg border border-line px-3 text-[12px] transition-colors hover:bg-panel2"
+                  @click="pickCookieFile"
+                >
+                  重新选择…
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <p v-if="cookieError" class="mx-5 my-4 rounded-lg bg-danger-soft px-3 py-2 text-[12px] text-danger">
+            {{ cookieError }}
+          </p>
         </section>
 
         <!-- 外部工具 -->

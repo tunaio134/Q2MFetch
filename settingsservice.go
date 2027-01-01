@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -90,4 +91,67 @@ func (s *SettingsService) PickTool(name string) ([]tools.Tool, error) {
 		return nil, err
 	}
 	return s.detectLocked(), nil
+}
+
+// CookieOptions 返回当前的 B 站登录配置。
+func (s *SettingsService) CookieOptions() config.Cookie {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cfg.Cookie
+}
+
+// SetCookie 校验并保存 B 站登录配置。
+func (s *SettingsService) SetCookie(opts config.Cookie) (config.Cookie, error) {
+	opts.Browser = strings.ToLower(strings.TrimSpace(opts.Browser))
+	opts.File = strings.TrimSpace(opts.File)
+	switch opts.Mode {
+	case "none":
+		opts = config.Cookie{Mode: "none"}
+	case "browser":
+		if !config.ValidBrowser(opts.Browser) {
+			return config.Cookie{}, errors.New("不支持的浏览器")
+		}
+		opts.File = ""
+	case "file":
+		if opts.File == "" {
+			return config.Cookie{}, errors.New("请先选择 cookies.txt 文件")
+		}
+		info, err := os.Stat(opts.File)
+		if err != nil || info.IsDir() {
+			return config.Cookie{}, errors.New("找不到 cookies.txt 文件")
+		}
+		opts.Browser = ""
+	default:
+		return config.Cookie{}, errors.New("未知的登录方式")
+	}
+
+	s.mu.Lock()
+	s.cfg.Cookie = opts
+	s.mu.Unlock()
+	if err := s.cfg.Save(); err != nil {
+		return config.Cookie{}, err
+	}
+	return opts, nil
+}
+
+// PickCookieFile 弹出文件选择框选择导出的 cookies.txt，选定后保存。
+func (s *SettingsService) PickCookieFile() (config.Cookie, error) {
+	if s.app == nil {
+		return config.Cookie{}, errors.New("应用尚未就绪")
+	}
+	s.mu.Lock()
+	current := s.cfg.Cookie
+	s.mu.Unlock()
+
+	path, err := s.app.Dialog.OpenFile().
+		SetTitle("选择 cookies.txt").
+		AddFilter("cookies.txt (*.txt)", "*.txt").
+		PromptForSingleSelection()
+	if err != nil {
+		return config.Cookie{}, err
+	}
+	if strings.TrimSpace(path) == "" {
+		return current, nil
+	}
+	return s.SetCookie(config.Cookie{Mode: "file", File: path})
 }

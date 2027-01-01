@@ -13,6 +13,39 @@ type Config struct {
 	Tools map[string]string `json:"tools"`
 	// Download 是下载页的选项。
 	Download Download `json:"download"`
+	// Cookie 是 B 站登录信息的来源。
+	Cookie Cookie `json:"cookie"`
+}
+
+// Cookie 是 B 站登录信息的来源配置。
+type Cookie struct {
+	Mode    string `json:"mode"`    // none | browser | file
+	Browser string `json:"browser"` // chrome | edge | firefox | brave | chromium
+	File    string `json:"file"`    // cookies.txt 路径
+}
+
+// Args 返回 yt-dlp 需要的 cookie 参数；未配置时返回 nil。
+func (c Cookie) Args() []string {
+	switch c.Mode {
+	case "file":
+		if c.File != "" {
+			return []string{"--cookies", c.File}
+		}
+	case "browser":
+		if c.Browser != "" {
+			return []string{"--cookies-from-browser", c.Browser}
+		}
+	}
+	return nil
+}
+
+// ValidBrowser 判断浏览器名称是否受支持。
+func ValidBrowser(name string) bool {
+	switch name {
+	case "chrome", "edge", "firefox", "brave", "chromium":
+		return true
+	}
+	return false
 }
 
 // Download 是下载页的选项：保存目录、模式（仅音频 / 视频）与音频格式。
@@ -75,6 +108,18 @@ func (c *Config) applyDefaults() {
 	case "mp3", "flac", "m4a", "opus", "wav":
 	default:
 		c.Download.Format = "mp3"
+	}
+	switch c.Cookie.Mode {
+	case "browser":
+		if !ValidBrowser(c.Cookie.Browser) {
+			c.Cookie = Cookie{Mode: "none"}
+		}
+	case "file":
+		if c.Cookie.File == "" {
+			c.Cookie = Cookie{Mode: "none"}
+		}
+	default:
+		c.Cookie = Cookie{Mode: "none"}
 	}
 }
 
