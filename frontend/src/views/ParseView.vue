@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import ViewShell from '../components/ViewShell.vue'
-import { ParseService } from '../../bindings/github.com/tunaio134/Q2MFetch'
+import { DownloadService, ParseService } from '../../bindings/github.com/tunaio134/Q2MFetch'
 import type { Item } from '../../bindings/github.com/tunaio134/Q2MFetch/internal/link/models'
-import { enqueue } from '../lib/queue'
 
 const emit = defineEmits<{ sent: [] }>()
 
@@ -11,19 +10,21 @@ const text = ref('')
 const items = ref<Item[]>([])
 const parsed = ref(false)
 const busy = ref(false)
+const sending = ref(false)
 const error = ref('')
 const sentTip = ref('')
 
 const videos = computed(() => items.value.filter((i) => i.kind === 'video' && i.url))
 const problems = computed(() => items.value.filter((i) => i.kind !== 'video'))
 
+const kindLabels: Record<string, string> = { batch: '暂不支持' }
+
 function kindLabel(kind: string) {
-  if (kind === 'batch') return '暂不支持'
-  return '无法处理'
+  return kindLabels[kind] ?? '无法处理'
 }
 
 async function parse() {
-  if (!text.value.trim()) return
+  if (!text.value.trim() || busy.value) return
   busy.value = true
   error.value = ''
   sentTip.value = ''
@@ -37,13 +38,26 @@ async function parse() {
   }
 }
 
-function send() {
-  const added = enqueue(videos.value.map((i) => i.url))
-  const skipped = videos.value.length - added
-  sentTip.value = skipped > 0
-    ? `已发送 ${added} 条到下载，${skipped} 条已在队列中`
-    : `已发送 ${added} 条到下载`
-  emit('sent')
+async function send() {
+  if (sending.value || !videos.value.length) return
+  sending.value = true
+  error.value = ''
+  sentTip.value = ''
+  try {
+    const urls = videos.value.map((i) => i.url)
+    const added = (await DownloadService.Add(urls)) ?? 0
+    const skipped = urls.length - added
+    if (added > 0) {
+      sentTip.value = skipped > 0 ? `已发送 ${added} 条，跳过队列中已有的 ${skipped} 条` : `已发送 ${added} 条`
+      emit('sent')
+    } else {
+      sentTip.value = '这些链接都已经在下载队列里了'
+    }
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e)
+  } finally {
+    sending.value = false
+  }
 }
 
 function clearAll() {
@@ -100,10 +114,10 @@ function clearAll() {
             <span v-if="sentTip" class="text-[12px] text-ok">{{ sentTip }}</span>
             <button
               class="h-8 shrink-0 rounded-lg bg-accent px-4 text-[12px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-              :disabled="!videos.length"
+              :disabled="!videos.length || sending"
               @click="send"
             >
-              发送到下载（{{ videos.length }}）
+              {{ sending ? '发送中…' : `发送到下载（${videos.length}）` }}
             </button>
           </div>
         </header>

@@ -11,6 +11,24 @@ import (
 type Config struct {
 	// Tools 记录每个工具（yt-dlp / ffmpeg）用户选定的可执行文件路径。
 	Tools map[string]string `json:"tools"`
+	// Download 是下载页的选项。
+	Download Download `json:"download"`
+}
+
+// Download 是下载页的选项：保存目录、模式（仅音频 / 视频）与音频格式。
+type Download struct {
+	Dir    string `json:"dir"`
+	Mode   string `json:"mode"`   // audio | video
+	Format string `json:"format"` // mp3 | flac | m4a | opus | wav
+}
+
+// DefaultDownloadDir 返回默认保存目录：用户音乐文件夹下的 Q2MFetch。
+func DefaultDownloadDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return filepath.Join(".", "Q2MFetch")
+	}
+	return filepath.Join(home, "Music", "Q2MFetch")
 }
 
 // Dir 返回应用配置目录，不存在时创建。
@@ -31,22 +49,33 @@ func file() (string, error) {
 	return filepath.Join(dir, "config.json"), nil
 }
 
-// Load 读取配置；文件不存在或损坏时返回空配置而不是报错。
+// Load 读取配置；文件不存在或损坏时返回默认配置而不是报错。
 func Load() *Config {
-	cfg := &Config{Tools: map[string]string{}}
-	path, err := file()
-	if err != nil {
-		return cfg
+	cfg := &Config{}
+	if path, err := file(); err == nil {
+		if data, err := os.ReadFile(path); err == nil {
+			_ = json.Unmarshal(data, cfg)
+		}
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return cfg
-	}
-	_ = json.Unmarshal(data, cfg)
-	if cfg.Tools == nil {
-		cfg.Tools = map[string]string{}
-	}
+	cfg.applyDefaults()
 	return cfg
+}
+
+func (c *Config) applyDefaults() {
+	if c.Tools == nil {
+		c.Tools = map[string]string{}
+	}
+	if c.Download.Dir == "" {
+		c.Download.Dir = DefaultDownloadDir()
+	}
+	if c.Download.Mode != "video" {
+		c.Download.Mode = "audio"
+	}
+	switch c.Download.Format {
+	case "mp3", "flac", "m4a", "opus", "wav":
+	default:
+		c.Download.Format = "mp3"
+	}
 }
 
 // Save 写回配置文件。
