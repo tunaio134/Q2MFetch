@@ -18,6 +18,7 @@ func main() {
 	settings := NewSettingsService()
 	downloads := NewDownloadService(settings.cfg)
 	libraries := NewLibraryService(settings.cfg)
+	rules := NewRulesService()
 
 	app := application.New(application.Options{
 		Name:        "Q2MFetch",
@@ -28,6 +29,7 @@ func main() {
 			application.NewService(&ParseService{cfg: settings.cfg}),
 			application.NewService(downloads),
 			application.NewService(libraries),
+			application.NewService(rules),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
