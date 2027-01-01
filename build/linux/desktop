@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Q2MFetch
+Comment=Bilibili downloader and music library
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/q2mfetch.exe %u
+Terminal=false
+Type=Application
+Icon=q2mfetch.exe
+Categories=Utility;
+StartupWMClass=q2mfetch.exe
+
+ 

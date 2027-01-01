@@ -1,0 +1,17 @@
+{
+	"fixed": {
+		"file_version": "0.1.0",
+		"product_version": "0.1.0"
+	},
+	"info": {
+		"0409": {
+			"FileVersion": "0.1.0",
+			"ProductVersion": "0.1.0",
+			"CompanyName": "tunaio134",
+			"FileDescription": "Bilibili downloader and music library",
+			"LegalCopyright": "Copyright 2026 tunaio134",
+			"ProductName": "Q2MFetch",
+			"Comments": "This is a comment"
+		}
+	}
+}
