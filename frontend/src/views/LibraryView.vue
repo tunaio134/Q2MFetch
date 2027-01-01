@@ -38,22 +38,31 @@ function msg(e: unknown) {
   return e instanceof Error ? e.message : String(e)
 }
 
+let loadSeq = 0
+
 async function loadFiles() {
+  const seq = ++loadSeq
   if (!activeID.value) {
     files.value = []
     selected.value = []
+    loading.value = false
     return
   }
   loading.value = true
   error.value = ''
+  // 切换 / 刷新时先清掉旧列表，避免上一个媒体库的文件继续显示。
+  files.value = []
   try {
-    files.value = (await LibraryService.ListFiles()) ?? []
-    const existing = new Set(files.value.map((f) => f.path))
+    const list = (await LibraryService.ListFiles()) ?? []
+    if (seq !== loadSeq) return
+    files.value = list
+    const existing = new Set(list.map((f) => f.path))
     selected.value = selected.value.filter((p) => existing.has(p))
   } catch (e) {
+    if (seq !== loadSeq) return
     error.value = msg(e)
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -290,11 +299,22 @@ function tagSummary(r: PlanRow) {
               <input type="checkbox" class="accent-[var(--accent)]" :checked="allChecked" :disabled="!files.length" @change="toggleAll" />
               {{ t('library.selectAll') }}
             </label>
-            <span class="text-[12px] text-mute">{{ t('library.fileCount', { n: files.length }) }}</span>
+            <span class="text-[12px] text-mute">{{ loading ? t('library.scanning') : t('library.fileCount', { n: files.length }) }}</span>
             <span v-if="selected.length" class="ml-auto text-[12px] text-accent">{{ t('library.selectedCount', { n: selected.length }) }}</span>
           </header>
 
-          <div v-if="!loading && !files.length" class="grid flex-1 place-items-center">
+          <!-- 扫描进度条 -->
+          <div v-if="loading" class="relative h-0.5 shrink-0 overflow-hidden bg-line/60">
+            <div class="loading-bar absolute inset-y-0 w-1/3 rounded-full bg-accent"></div>
+          </div>
+
+          <div v-if="loading" class="grid flex-1 place-items-center">
+            <div class="flex flex-col items-center gap-2.5 text-[12px] text-mute">
+              <span class="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-accent"></span>
+              <span>{{ t('library.scanning') }}</span>
+            </div>
+          </div>
+          <div v-else-if="!files.length" class="grid flex-1 place-items-center">
             <p class="text-[13px] text-mute">{{ t('library.noFiles') }}</p>
           </div>
           <div v-else class="min-h-0 flex-1 overflow-auto">

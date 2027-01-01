@@ -84,3 +84,16 @@ textarea {
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* 媒体库扫描中的不确定进度条 */
+@keyframes loading-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+.loading-bar {
+  animation: loading-bar 1.1s ease-in-out infinite;
+}
