@@ -15,6 +15,16 @@ type Config struct {
 	Download Download `json:"download"`
 	// Cookie 是 B 站登录信息的来源。
 	Cookie Cookie `json:"cookie"`
+	// Libraries 是用户添加的媒体库目录，ActiveLibrary 是当前选中的媒体库 ID。
+	Libraries     []Library `json:"libraries"`
+	ActiveLibrary string    `json:"activeLibrary"`
+}
+
+// Library 是一个媒体库：名字与本地目录。
+type Library struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Path string `json:"path"`
 }
 
 // Cookie 是 B 站登录信息的来源配置。
@@ -48,20 +58,24 @@ func ValidBrowser(name string) bool {
 	return false
 }
 
-// Download 是下载页的选项：保存目录、模式（仅音频 / 视频）与音频格式。
+// Download 是下载页的选项：存到哪里（媒体库 / 临时文件夹）、模式（仅音频 / 视频）与音频格式。
 type Download struct {
-	Dir    string `json:"dir"`
+	Target    string `json:"target"`    // library | temp
+	LibraryID string `json:"libraryId"` // Target 为 library 时选中的媒体库
+	TempDir   string `json:"tempDir"`   // Target 为 temp 时的存放目录
+	// Dir 是旧版本单独设置的保存目录，仅用于迁移到 TempDir。
+	Dir    string `json:"dir,omitempty"`
 	Mode   string `json:"mode"`   // audio | video
 	Format string `json:"format"` // mp3 | flac | m4a | opus | wav
 }
 
-// DefaultDownloadDir 返回默认保存目录：用户音乐文件夹下的 Q2MFetch。
-func DefaultDownloadDir() string {
+// DefaultTempDir 返回默认的临时下载目录：用户下载文件夹下的 Q2MFetch。
+func DefaultTempDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return filepath.Join(".", "Q2MFetch")
 	}
-	return filepath.Join(home, "Music", "Q2MFetch")
+	return filepath.Join(home, "Downloads", "Q2MFetch")
 }
 
 // Dir 返回应用配置目录，不存在时创建。
@@ -98,9 +112,35 @@ func (c *Config) applyDefaults() {
 	if c.Tools == nil {
 		c.Tools = map[string]string{}
 	}
-	if c.Download.Dir == "" {
-		c.Download.Dir = DefaultDownloadDir()
+	// 媒体库：去掉路径为空的项；当前选中的不存在时回落到第一个。
+	kept := c.Libraries[:0]
+	for _, lib := range c.Libraries {
+		if lib.ID != "" && lib.Path != "" {
+			kept = append(kept, lib)
+		}
 	}
+	c.Libraries = kept
+	if c.ActiveLibrary != "" {
+		found := false
+		for _, lib := range c.Libraries {
+			if lib.ID == c.ActiveLibrary {
+				found = true
+				break
+			}
+		}
+		if !found {
+			c.ActiveLibrary = ""
+		}
+	}
+	if c.ActiveLibrary == "" && len(c.Libraries) > 0 {
+		c.ActiveLibrary = c.Libraries[0].ID
+	}
+
+	// 下载位置：旧版本只存了 dir，迁移到临时文件夹。
+	if c.Download.TempDir == "" && c.Download.Dir != "" {
+		c.Download.TempDir = c.Download.Dir
+	}
+	c.Download.Dir = ""
 	if c.Download.Mode != "video" {
 		c.Download.Mode = "audio"
 	}
@@ -108,6 +148,36 @@ func (c *Config) applyDefaults() {
 	case "mp3", "flac", "m4a", "opus", "wav":
 	default:
 		c.Download.Format = "mp3"
+	}
+	if c.Download.TempDir == "" {
+		c.Download.TempDir = DefaultTempDir()
+	}
+	switch c.Download.Target {
+	case "library":
+		valid := false
+		for _, lib := range c.Libraries {
+			if lib.ID == c.Download.LibraryID {
+				valid = true
+				break
+			}
+		}
+		if !valid {
+			c.Download.LibraryID = ""
+			// 选中的媒体库没了：有别的库就用当前库，没有就改回临时文件夹。
+			if len(c.Libraries) > 0 {
+				c.Download.LibraryID = c.ActiveLibrary
+			} else {
+				c.Download.Target = "temp"
+			}
+		}
+	case "temp":
+	default:
+		if len(c.Libraries) > 0 {
+			c.Download.Target = "library"
+			c.Download.LibraryID = c.ActiveLibrary
+		} else {
+			c.Download.Target = "temp"
+		}
 	}
 	switch c.Cookie.Mode {
 	case "browser":

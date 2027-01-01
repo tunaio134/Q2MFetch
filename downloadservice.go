@@ -32,9 +32,12 @@ type Task struct {
 
 // DownloadOptions 是下载页上的当前选项。
 type DownloadOptions struct {
-	Dir    string `json:"dir"`
-	Mode   string `json:"mode"`   // audio | video
-	Format string `json:"format"` // mp3 | flac | m4a | opus | wav
+	Target    string `json:"target"`    // library | temp
+	LibraryID string `json:"libraryId"` // Target 为 library 时选中的媒体库
+	TempDir   string `json:"tempDir"`   // Target 为 temp 时的存放目录
+	Dir       string `json:"dir"`       // 实际保存目录（只读，按 Target 解析得到）
+	Mode      string `json:"mode"`      // audio | video
+	Format    string `json:"format"`    // mp3 | flac | m4a | opus | wav
 }
 
 // DownloadService 管理下载队列并用 yt-dlp 依次下载。
@@ -61,19 +64,52 @@ func (s *DownloadService) setApp(app *application.App) {
 func (s *DownloadService) Options() DownloadOptions {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return DownloadOptions{Dir: s.cfg.Download.Dir, Mode: s.cfg.Download.Mode, Format: s.cfg.Download.Format}
+	return s.optionsLocked()
 }
 
-// SetOptions 校验并保存下载选项，同时确保保存目录存在。
+func (s *DownloadService) optionsLocked() DownloadOptions {
+	d := s.cfg.Download
+	dir, _ := resolveDownloadDir(d, s.cfg.Libraries)
+	return DownloadOptions{
+		Target:    d.Target,
+		LibraryID: d.LibraryID,
+		TempDir:   d.TempDir,
+		Dir:       dir,
+		Mode:      d.Mode,
+		Format:    d.Format,
+	}
+}
+
+// resolveDownloadDir 根据「媒体库 / 临时文件夹」算出实际保存目录。
+func resolveDownloadDir(d config.Download, libs []config.Library) (string, error) {
+	switch d.Target {
+	case "library":
+		for _, lib := range libs {
+			if lib.ID == d.LibraryID {
+				info, err := os.Stat(lib.Path)
+				if err != nil || !info.IsDir() {
+					return "", errors.New("媒体库目录不存在：" + lib.Path)
+				}
+				return lib.Path, nil
+			}
+		}
+		return "", errors.New("选中的媒体库已不存在，请重新选择保存位置")
+	case "temp":
+		dir := strings.TrimSpace(d.TempDir)
+		if dir == "" {
+			dir = config.DefaultTempDir()
+		}
+		dir = filepath.Clean(dir)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return "", errors.New("无法创建临时文件夹：" + err.Error())
+		}
+		return dir, nil
+	}
+	return "", errors.New("请选择下载保存位置")
+}
+
+// SetOptions 校验并保存下载选项。
 func (s *DownloadService) SetOptions(opts DownloadOptions) (DownloadOptions, error) {
-	dir := strings.TrimSpace(opts.Dir)
-	if dir == "" {
-		dir = config.DefaultDownloadDir()
-	}
-	dir = filepath.Clean(dir)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return DownloadOptions{}, errors.New("无法创建保存目录：" + err.Error())
-	}
 	if opts.Mode != "audio" && opts.Mode != "video" {
 		return DownloadOptions{}, errors.New("不支持的下载模式")
 	}
@@ -84,7 +120,31 @@ func (s *DownloadService) SetOptions(opts DownloadOptions) (DownloadOptions, err
 	}
 
 	s.mu.Lock()
-	s.cfg.Download = config.Download{Dir: dir, Mode: opts.Mode, Format: opts.Format}
+	d := config.Download{
+		Target:    opts.Target,
+		LibraryID: opts.LibraryID,
+		TempDir:   strings.TrimSpace(opts.TempDir),
+		Mode:      opts.Mode,
+		Format:    opts.Format,
+	}
+	switch d.Target {
+	case "library":
+		d.TempDir = s.cfg.Download.TempDir
+	case "temp":
+		d.LibraryID = ""
+		if d.TempDir == "" {
+			d.TempDir = config.DefaultTempDir()
+		}
+		d.TempDir = filepath.Clean(d.TempDir)
+	default:
+		s.mu.Unlock()
+		return DownloadOptions{}, errors.New("请选择下载保存位置")
+	}
+	if _, err := resolveDownloadDir(d, s.cfg.Libraries); err != nil {
+		s.mu.Unlock()
+		return DownloadOptions{}, err
+	}
+	s.cfg.Download = d
 	s.mu.Unlock()
 	if err := s.cfg.Save(); err != nil {
 		return DownloadOptions{}, err
@@ -92,7 +152,7 @@ func (s *DownloadService) SetOptions(opts DownloadOptions) (DownloadOptions, err
 	return s.Options(), nil
 }
 
-// PickDir 弹出系统目录选择框，选定后保存为下载目录。
+// PickDir 弹出系统目录选择框，选定后作为临时下载文件夹保存。
 // 用户取消时原样返回当前选项。
 func (s *DownloadService) PickDir() (DownloadOptions, error) {
 	if s.app == nil {
@@ -100,11 +160,11 @@ func (s *DownloadService) PickDir() (DownloadOptions, error) {
 	}
 	current := s.Options()
 	dir, err := s.app.Dialog.OpenFile().
-		SetTitle("选择下载保存目录").
+		SetTitle("选择临时下载文件夹").
 		CanChooseFiles(false).
 		CanChooseDirectories(true).
 		CanCreateDirectories(true).
-		SetDirectory(current.Dir).
+		SetDirectory(current.TempDir).
 		PromptForSingleSelection()
 	if err != nil {
 		return DownloadOptions{}, err
@@ -112,7 +172,9 @@ func (s *DownloadService) PickDir() (DownloadOptions, error) {
 	if strings.TrimSpace(dir) == "" {
 		return current, nil
 	}
-	current.Dir = dir
+	current.Target = "temp"
+	current.TempDir = dir
+	current.LibraryID = ""
 	return s.SetOptions(current)
 }
 
@@ -206,12 +268,16 @@ func (s *DownloadService) Start() error {
 		s.mu.Unlock()
 		return errors.New("队列里没有待下载的任务")
 	}
-	opts := DownloadOptions{Dir: s.cfg.Download.Dir, Mode: s.cfg.Download.Mode, Format: s.cfg.Download.Format}
+	dir, dirErr := resolveDownloadDir(s.cfg.Download, s.cfg.Libraries)
+	opts := DownloadOptions{Dir: dir, Mode: s.cfg.Download.Mode, Format: s.cfg.Download.Format}
 	savedYtDlp := s.cfg.Tools[tools.YtDlp]
 	savedFFmpeg := s.cfg.Tools[tools.FFmpeg]
 	cookieArgs := s.cfg.Cookie.Args()
 	s.mu.Unlock()
 
+	if dirErr != nil {
+		return dirErr
+	}
 	ytDlp := tools.Detect(tools.YtDlp, savedYtDlp).Selected
 	if ytDlp == "" {
 		return errors.New("未找到 yt-dlp，请先到设置页检查")
@@ -219,9 +285,6 @@ func (s *DownloadService) Start() error {
 	ffmpeg := tools.Detect(tools.FFmpeg, savedFFmpeg).Selected
 	if ffmpeg == "" {
 		return errors.New("未找到 ffmpeg，音频转换与视频合并都需要它")
-	}
-	if err := os.MkdirAll(opts.Dir, 0o755); err != nil {
-		return errors.New("无法创建保存目录：" + err.Error())
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())

@@ -3,16 +3,19 @@
 
 import * as AppService from "./appservice.js";
 import * as DownloadService from "./downloadservice.js";
+import * as LibraryService from "./libraryservice.js";
 import * as ParseService from "./parseservice.js";
 import * as SettingsService from "./settingsservice.js";
 export {
     AppService,
     DownloadService,
+    LibraryService,
     ParseService,
     SettingsService
 };
 
 export type {
     DownloadOptions,
+    LibraryState,
     Task
 } from "./models.js";

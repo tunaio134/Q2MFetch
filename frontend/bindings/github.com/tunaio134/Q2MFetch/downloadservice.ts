@@ -43,7 +43,7 @@ export function Options(): $CancellablePromise<$models.DownloadOptions> {
 }
 
 /**
- * PickDir 弹出系统目录选择框，选定后保存为下载目录。
+ * PickDir 弹出系统目录选择框，选定后作为临时下载文件夹保存。
  * 用户取消时原样返回当前选项。
  */
 export function PickDir(): $CancellablePromise<$models.DownloadOptions> {
@@ -58,7 +58,7 @@ export function Remove(id: number): $CancellablePromise<void> {
 }
 
 /**
- * SetOptions 校验并保存下载选项，同时确保保存目录存在。
+ * SetOptions 校验并保存下载选项。
  */
 export function SetOptions(opts: $models.DownloadOptions): $CancellablePromise<$models.DownloadOptions> {
     return $Call.ByID(3119916599, opts);

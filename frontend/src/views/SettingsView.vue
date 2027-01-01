@@ -5,30 +5,44 @@ import { AppService, SettingsService } from '../../bindings/github.com/tunaio134
 import type { Tool } from '../../bindings/github.com/tunaio134/Q2MFetch/internal/tools/models'
 import type { Cookie } from '../../bindings/github.com/tunaio134/Q2MFetch/internal/config/models'
 import { getTheme, setTheme, type ThemeMode } from '../lib/theme'
+import { getLocaleMode, localeList, setLocaleMode, t, type LocaleMode, type MessageKey } from '../lib/i18n'
 
 type SectionId = 'appearance' | 'cookie' | 'tools' | 'about'
 
-const sections: { id: SectionId; label: string }[] = [
-  { id: 'appearance', label: '外观' },
-  { id: 'cookie', label: 'B 站登录' },
-  { id: 'tools', label: '外部工具' },
-  { id: 'about', label: '关于' },
+const sections: { id: SectionId; labelKey: MessageKey }[] = [
+  { id: 'appearance', labelKey: 'settings.nav.appearance' },
+  { id: 'cookie', labelKey: 'settings.nav.cookie' },
+  { id: 'tools', labelKey: 'settings.nav.tools' },
+  { id: 'about', labelKey: 'settings.nav.about' },
 ]
 const section = ref<SectionId>('appearance')
 
 const themeMode = ref<ThemeMode>(getTheme())
-const themeOptions: { value: ThemeMode; label: string }[] = [
-  { value: 'system', label: '跟随系统' },
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' },
+const themeOptions: { value: ThemeMode; labelKey: MessageKey }[] = [
+  { value: 'system', labelKey: 'settings.theme.system' },
+  { value: 'light', labelKey: 'settings.theme.light' },
+  { value: 'dark', labelKey: 'settings.theme.dark' },
 ]
-const futureAppearance = [
-  { title: '主题色', desc: '自选强调色，替换当前固定的蓝色' },
-  { title: '背景图', desc: '自定义窗口背景图与透明度' },
+const futureAppearance: { titleKey: MessageKey; descKey: MessageKey }[] = [
+  { titleKey: 'settings.appearance.color', descKey: 'settings.appearance.colorDesc' },
+  { titleKey: 'settings.appearance.bg', descKey: 'settings.appearance.bgDesc' },
 ]
 function chooseTheme(mode: ThemeMode) {
   themeMode.value = mode
   setTheme(mode)
+}
+
+const localeMode = ref<LocaleMode>(getLocaleMode())
+const languageOptions: { value: LocaleMode; labelKey: MessageKey }[] = [
+  { value: 'system', labelKey: 'settings.language.mode.system' },
+  ...localeList.map((l) => ({
+    value: l.value as LocaleMode,
+    labelKey: `settings.language.mode.${l.value}` as MessageKey,
+  })),
+]
+function chooseLocale(mode: LocaleMode) {
+  localeMode.value = mode
+  setLocaleMode(mode)
 }
 
 const cookie = ref<Cookie>({ mode: 'none', browser: 'edge', file: '' })
@@ -148,7 +162,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <ViewShell title="设置" desc="外观、B 站登录、外部工具与版本信息。">
+  <ViewShell :title="t('settings.title')" :desc="t('settings.desc')">
     <div class="flex min-h-0 flex-1 gap-6">
       <nav class="flex w-[132px] shrink-0 flex-col gap-0.5">
         <button
@@ -162,7 +176,7 @@ onMounted(async () => {
           "
           @click="section = s.id"
         >
-          {{ s.label }}
+          {{ t(s.labelKey) }}
         </button>
       </nav>
 
@@ -170,15 +184,15 @@ onMounted(async () => {
         <!-- 外观 -->
         <section v-if="section === 'appearance'" class="rounded-xl border border-line bg-panel">
           <header class="border-b border-line px-5 py-4">
-            <h2 class="text-[14px] font-medium">主题</h2>
-            <p class="mt-0.5 text-[12px] text-mute">先支持深浅色切换，主题色与背景图后续补上。</p>
+            <h2 class="text-[14px] font-medium">{{ t('settings.appearance.title') }}</h2>
+            <p class="mt-0.5 text-[12px] text-mute">{{ t('settings.appearance.desc') }}</p>
           </header>
 
           <div class="divide-y divide-line">
             <div class="flex items-center justify-between gap-4 px-5 py-4">
               <div>
-                <div class="text-[13px]">配色模式</div>
-                <div class="mt-0.5 text-[12px] text-mute">跟随系统时随系统深浅色自动切换</div>
+                <div class="text-[13px]">{{ t('settings.appearance.mode') }}</div>
+                <div class="mt-0.5 text-[12px] text-mute">{{ t('settings.appearance.modeDesc') }}</div>
               </div>
               <div class="flex shrink-0 rounded-lg border border-line bg-panel2 p-0.5">
                 <button
@@ -192,22 +206,44 @@ onMounted(async () => {
                   "
                   @click="chooseTheme(opt.value)"
                 >
-                  {{ opt.label }}
+                  {{ t(opt.labelKey) }}
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-4 px-5 py-4">
+              <div>
+                <div class="text-[13px]">{{ t('settings.language.label') }}</div>
+                <div class="mt-0.5 text-[12px] text-mute">{{ t('settings.language.desc') }}</div>
+              </div>
+              <div class="flex shrink-0 rounded-lg border border-line bg-panel2 p-0.5">
+                <button
+                  v-for="opt in languageOptions"
+                  :key="opt.value"
+                  class="h-7 rounded-md px-3 text-[12px] transition-colors"
+                  :class="
+                    localeMode === opt.value
+                      ? 'bg-panel font-medium text-accent'
+                      : 'text-mute hover:text-ink'
+                  "
+                  @click="chooseLocale(opt.value)"
+                >
+                  {{ t(opt.labelKey) }}
                 </button>
               </div>
             </div>
 
             <div
               v-for="future in futureAppearance"
-              :key="future.title"
+              :key="future.titleKey"
               class="flex items-center justify-between gap-4 px-5 py-4"
             >
               <div>
                 <div class="flex items-center gap-2 text-[13px] text-mute">
-                  <span>{{ future.title }}</span>
-                  <span class="rounded-full bg-panel2 px-2 py-0.5 text-[11px]">即将支持</span>
+                  <span>{{ t(future.titleKey) }}</span>
+                  <span class="rounded-full bg-panel2 px-2 py-0.5 text-[11px]">{{ t('settings.appearance.futureBadge') }}</span>
                 </div>
-                <div class="mt-0.5 text-[12px] text-mute">{{ future.desc }}</div>
+                <div class="mt-0.5 text-[12px] text-mute">{{ t(future.descKey) }}</div>
               </div>
             </div>
           </div>
@@ -216,9 +252,9 @@ onMounted(async () => {
         <!-- B 站登录 -->
         <section v-else-if="section === 'cookie'" class="rounded-xl border border-line bg-panel">
           <header class="border-b border-line px-5 py-4">
-            <h2 class="text-[14px] font-medium">B 站登录</h2>
+            <h2 class="text-[14px] font-medium">{{ t('settings.cookie.title') }}</h2>
             <p class="mt-0.5 text-[12px] text-mute">
-              收藏夹、稍后再看与 1080p 以上清晰度需要登录信息；cookie 只保存在本机，解析和下载时由 yt-dlp 使用。
+              {{ t('settings.cookie.desc') }}
             </p>
           </header>
 
@@ -233,8 +269,8 @@ onMounted(async () => {
                 @change="chooseCookieMode('none')"
               />
               <div>
-                <div class="text-[13px]">不使用登录</div>
-                <div class="mt-0.5 text-[12px] text-mute">匿名访问，公开视频与合集不受影响</div>
+                <div class="text-[13px]">{{ t('settings.cookie.none') }}</div>
+                <div class="mt-0.5 text-[12px] text-mute">{{ t('settings.cookie.noneDesc') }}</div>
               </div>
             </label>
 
@@ -249,12 +285,12 @@ onMounted(async () => {
                   @change="chooseCookieMode('browser')"
                 />
                 <div>
-                  <div class="text-[13px]">从浏览器读取 cookie</div>
-                  <div class="mt-0.5 text-[12px] text-mute">读取本机浏览器中已登录的 B 站账号</div>
+                  <div class="text-[13px]">{{ t('settings.cookie.browser') }}</div>
+                  <div class="mt-0.5 text-[12px] text-mute">{{ t('settings.cookie.browserDesc') }}</div>
                 </div>
               </label>
               <div v-if="cookie.mode === 'browser'" class="mt-3 flex flex-wrap items-center gap-2 pl-6">
-                <span class="text-[12px] text-mute">浏览器</span>
+                <span class="text-[12px] text-mute">{{ t('settings.cookie.browserLabel') }}</span>
                 <select
                   class="h-8 rounded-lg border border-line bg-panel2 px-2 text-[12px] text-ink outline-none focus:border-accent"
                   :value="cookie.browser"
@@ -262,7 +298,7 @@ onMounted(async () => {
                 >
                   <option v-for="b in browsers" :key="b.value" :value="b.value">{{ b.label }}</option>
                 </select>
-                <span class="text-[11px] text-mute">Chrome / Edge 新版可能提示无法解密，此时请改用 cookies.txt</span>
+                <span class="text-[11px] text-mute">{{ t('settings.cookie.browserNote') }}</span>
               </div>
             </div>
 
@@ -277,8 +313,8 @@ onMounted(async () => {
                   @change="chooseCookieMode('file')"
                 />
                 <div>
-                  <div class="text-[13px]">使用 cookies.txt 文件</div>
-                  <div class="mt-0.5 text-[12px] text-mute">浏览器扩展导出的 Netscape 格式 cookie 文件</div>
+                  <div class="text-[13px]">{{ t('settings.cookie.file') }}</div>
+                  <div class="mt-0.5 text-[12px] text-mute">{{ t('settings.cookie.fileDesc') }}</div>
                 </div>
               </label>
               <div v-if="cookie.mode === 'file'" class="mt-3 flex items-center gap-2 pl-6">
@@ -287,7 +323,7 @@ onMounted(async () => {
                   class="h-8 shrink-0 rounded-lg border border-line px-3 text-[12px] transition-colors hover:bg-panel2"
                   @click="pickCookieFile"
                 >
-                  重新选择…
+                  {{ t('settings.cookie.reselect') }}
                 </button>
               </div>
             </div>
@@ -302,9 +338,9 @@ onMounted(async () => {
         <section v-else-if="section === 'tools'" class="rounded-xl border border-line bg-panel">
           <header class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
             <div>
-              <h2 class="text-[14px] font-medium">外部工具</h2>
+              <h2 class="text-[14px] font-medium">{{ t('settings.tools.title') }}</h2>
               <p class="mt-0.5 text-[12px] text-mute">
-                自动扫描 PATH 与常见安装目录；也可以手动指定可执行文件。
+                {{ t('settings.tools.desc') }}
               </p>
             </div>
             <button
@@ -312,7 +348,7 @@ onMounted(async () => {
               :disabled="busy"
               @click="refresh"
             >
-              重新检测
+              {{ t('settings.tools.redetect') }}
             </button>
           </header>
 
@@ -328,13 +364,13 @@ onMounted(async () => {
                   v-if="tool.selected"
                   class="rounded-full bg-ok-soft px-2 py-0.5 text-[11px] text-ok"
                 >
-                  已就绪
+                  {{ t('settings.tools.ready') }}
                 </span>
                 <span
                   v-else
                   class="rounded-full bg-danger-soft px-2 py-0.5 text-[11px] text-danger"
                 >
-                  未找到
+                  {{ t('settings.tools.missing') }}
                 </span>
                 <span v-if="tool.selected" class="ml-auto font-mono text-[12px] text-mute">
                   {{ selectedCandidate(tool)?.version }}
@@ -354,37 +390,37 @@ onMounted(async () => {
                   </option>
                 </select>
                 <span v-else class="flex-1 text-[12px] text-mute">
-                  PATH 与常见目录里都没找到，请手动选择可执行文件。
+                  {{ t('settings.tools.notFoundHint') }}
                 </span>
                 <button
                   class="h-9 shrink-0 rounded-lg border border-line px-3 text-[12px] transition-colors hover:bg-panel2 disabled:opacity-50"
                   :disabled="busy"
                   @click="onPick(tool.name)"
                 >
-                  选择文件…
+                  {{ t('settings.tools.pick') }}
                 </button>
               </div>
             </li>
           </ul>
 
           <p v-if="!tools.length && !busy" class="px-5 py-6 text-center text-[12px] text-mute">
-            正在检测…
+            {{ t('settings.tools.detecting') }}
           </p>
         </section>
 
         <!-- 关于 -->
         <section v-else class="rounded-xl border border-line bg-panel">
           <header class="border-b border-line px-5 py-4">
-            <h2 class="text-[14px] font-medium">关于 Q2MFetch</h2>
-            <p class="mt-0.5 text-[12px] text-mute">B 站下载与本地音乐库管理工具。</p>
+            <h2 class="text-[14px] font-medium">{{ t('settings.about.title') }}</h2>
+            <p class="mt-0.5 text-[12px] text-mute">{{ t('settings.about.desc') }}</p>
           </header>
           <dl class="divide-y divide-line text-[13px]">
             <div class="flex items-center justify-between px-5 py-3.5">
-              <dt class="text-mute">版本</dt>
+              <dt class="text-mute">{{ t('settings.about.version') }}</dt>
               <dd class="font-mono text-[12px]">v{{ version || '0.1.0' }}</dd>
             </div>
             <div class="flex items-center justify-between px-5 py-3.5">
-              <dt class="text-mute">技术栈</dt>
+              <dt class="text-mute">{{ t('settings.about.stack') }}</dt>
               <dd class="font-mono text-[12px]">Wails v3 · Vue 3 · Go</dd>
             </div>
           </dl>

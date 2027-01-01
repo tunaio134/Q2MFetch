@@ -20,3 +20,12 @@ export interface Cookie {
      */
     "file": string;
 }
+
+/**
+ * Library 是一个媒体库：名字与本地目录。
+ */
+export interface Library {
+    "id": string;
+    "name": string;
+    "path": string;
+}

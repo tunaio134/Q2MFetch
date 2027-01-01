@@ -7,14 +7,15 @@ import LibraryView from './views/LibraryView.vue'
 import RulesView from './views/RulesView.vue'
 import SettingsView from './views/SettingsView.vue'
 import { AppService } from '../bindings/github.com/tunaio134/Q2MFetch'
+import { t, type MessageKey } from './lib/i18n'
 
 type ViewId = 'parse' | 'download' | 'library' | 'rules' | 'settings'
 
-const navItems: { id: ViewId; label: string; view: unknown }[] = [
-  { id: 'parse', label: '解析', view: ParseView },
-  { id: 'download', label: '下载', view: DownloadView },
-  { id: 'library', label: '媒体库', view: LibraryView },
-  { id: 'rules', label: '标题规则', view: RulesView },
+const navItems: { id: ViewId; labelKey: MessageKey }[] = [
+  { id: 'parse', labelKey: 'nav.parse' },
+  { id: 'download', labelKey: 'nav.download' },
+  { id: 'library', labelKey: 'nav.library' },
+  { id: 'rules', labelKey: 'nav.rules' },
 ]
 
 const views: Record<ViewId, unknown> = {
@@ -46,7 +47,7 @@ onMounted(async () => {
         </div>
         <div>
           <div class="text-[14px] font-medium leading-tight">Q2MFetch</div>
-          <div class="mt-0.5 text-[11px] leading-tight text-mute">B 站下载 · 音乐库</div>
+          <div class="mt-0.5 text-[11px] leading-tight text-mute">{{ t('app.subtitle') }}</div>
         </div>
       </div>
 
@@ -63,7 +64,7 @@ onMounted(async () => {
           @click="active = item.id"
         >
           <NavIcon :name="item.id" class="h-4 w-4 shrink-0" />
-          <span>{{ item.label }}</span>
+          <span>{{ t(item.labelKey) }}</span>
         </button>
       </nav>
 
@@ -75,8 +76,8 @@ onMounted(async () => {
               ? 'bg-accent-soft text-accent'
               : 'text-mute hover:bg-panel2 hover:text-ink'
           "
-          title="设置"
-          aria-label="设置"
+          :title="t('nav.settings')"
+          :aria-label="t('nav.settings')"
           @click="active = 'settings'"
         >
           <NavIcon name="settings" class="h-[18px] w-[18px]" />

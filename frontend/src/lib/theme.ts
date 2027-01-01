@@ -29,9 +29,3 @@ export function initTheme() {
     if (getTheme() === 'system') apply('system')
   })
 }
-
-export const themeLabels: Record<ThemeMode, string> = {
-  system: '跟随系统',
-  light: '浅色',
-  dark: '深色',
-}

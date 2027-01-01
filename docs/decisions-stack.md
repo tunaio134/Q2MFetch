@@ -53,3 +53,10 @@
 - 残留分档：所有规则都不命中时，用 uploader 当 artist、清洗后的标题当 title，并标记「未匹配」。
 - 重命名先出「旧名 → 新名」预览，重名自动加后缀，过滤非法字符。
 - 媒体库（原「工作区」）只存索引，移动用 `os.Rename`，跨盘退化 copy+remove。
+
+## 多语言（i18n）
+
+- 前端用自带的轻量词典（`frontend/src/lib/i18n.ts`）：`locales/zh-CN.ts` 是语言源，新增文案先写这里；其它语言文件（如 `locales/en-US.ts`）用 `Record<keyof typeof zhCN, string>` 约束，缺 key 时 `vue-tsc` 直接报错。
+- 界面文案统一通过 `t('key', { n: 1 })` 读取；当前语言由 `localStorage['q2m.locale']` 决定，可选 `system`（跟随系统）或具体语言，设置页「语言」栏目切换后即时生效。
+- 新增语言只需新建 `locales/<locale>.ts`、在 `dicts` 与 `localeList` 里登记，再补上 `settings.language.mode.<locale>` 文案。
+- 后端（Go）返回的错误信息目前仍是中文，后续如要本地化，需要改为错误码 + 前端映射（或由前端传入当前语言）。

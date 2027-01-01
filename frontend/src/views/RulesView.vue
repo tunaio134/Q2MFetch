@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import ViewShell from '../components/ViewShell.vue'
+import { t } from '../lib/i18n'
 </script>
 
 <template>
-  <ViewShell title="标题规则" desc="点选标题里的片段，拆出歌手 / 曲名 / 专辑，保存为可复用的规则。">
+  <ViewShell :title="t('rules.title')" :desc="t('rules.desc')">
     <div class="grid flex-1 place-items-center rounded-xl border border-dashed border-line">
-      <p class="text-[13px] text-mute">选词界面与规则试跑将出现在这里</p>
+      <p class="text-[13px] text-mute">{{ t('rules.placeholder') }}</p>
     </div>
   </ViewShell>
 </template>

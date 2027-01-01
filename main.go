@@ -17,6 +17,7 @@ var assets embed.FS
 func main() {
 	settings := NewSettingsService()
 	downloads := NewDownloadService(settings.cfg)
+	libraries := NewLibraryService(settings.cfg)
 
 	app := application.New(application.Options{
 		Name:        "Q2MFetch",
@@ -26,6 +27,7 @@ func main() {
 			application.NewService(settings),
 			application.NewService(&ParseService{cfg: settings.cfg}),
 			application.NewService(downloads),
+			application.NewService(libraries),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -37,6 +39,7 @@ func main() {
 
 	settings.setApp(app)
 	downloads.setApp(app)
+	libraries.setApp(app)
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Q2MFetch",
